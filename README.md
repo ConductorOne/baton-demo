@@ -4,7 +4,7 @@
 
 `baton-demo` is an example connector built using the [Baton SDK](https://github.com/conductorone/baton-sdk). It uses hardcoded data to provide a simple example of how to build your own connector with Baton.
 
-Check out [Baton](https://github.com/conductorone/baton) to learn more about the project in general.
+Check out [Baton](https://github.com/conductorone/baton-sdk) to learn more about the project in general.
 
 # Getting Started
 ## brew
@@ -17,13 +17,12 @@ baton resources
 
 ## docker
 ```
-docker run --rm -v $(pwd):/out ghcr.io/conductorone/baton-demo:latest -f "/out/sync.c1z"
-docker run --rm -v $(pwd):/out ghcr.io/conductorone/baton:latest -f "/out/sync.c1z" resources
+docker run --rm -v $(pwd):/out public.ecr.aws/conductorone/baton-demo:latest -f "/out/sync.c1z"
 ```
 
 ## source
 ```
-go install github.com/conductorone/baton/cmd/baton@main
+git clone --depth 1 https://github.com/ConductorOne/baton-sdk && (cd baton-sdk && go install ./cmd/baton)
 go install github.com/conductorone/baton-demo/cmd/baton-demo@main
 
 baton-demo 
