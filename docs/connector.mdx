@@ -1,0 +1,96 @@
+---
+title: "Set up a Baton Demo connector"
+og:title: "Set up a Baton Demo connector"
+description: "Baton Demo is an example connector with generated data. Use it to try C1 features such as user access reviews (UARs), just-in-time access requests, and provisioning without connecting a real app."
+og:description: "Baton Demo is an example connector with generated data. Use it to try C1 features such as user access reviews (UARs), just-in-time access requests, and provisioning without connecting a real app."
+sidebarTitle: "Baton Demo"
+---
+
+<Note>
+**Baton Demo is for demos and testing.** It generates its own users, groups, and other resources in a local SQLite database, and doesn't connect to another service. Provisioning changes only that database.
+</Note>
+
+## Capabilities
+
+| Resource | Sync | Provision | Delete |
+| :--- | :--- | :--- | :--- |
+| Accounts | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |
+| Groups | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |
+| Roles | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  |
+| Scoped roles | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  |
+| Projects | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  |  |
+| Secrets | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  |  |
+| NHI apps | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  |  |
+| Assumable roles | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  |  |
+| Agents | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  |  |
+
+**Additional functionality:**
+
+<Icon icon="square-check" iconType="solid"  color="#c937ae"/> Supports [automatic account provisioning and deprovisioning](/product/admin/account-provisioning) <br/>
+<Icon icon="square-check" iconType="solid"  color="#c937ae"/> Supports password rotation for accounts <br/>
+
+[This connector syncs non-human identities](/product/admin/nhi), including service accounts, secrets, and agents.
+
+### Deleting groups
+
+Deleting a group also removes it from the projects and roles it was assigned to. Deleting a group that no longer exists succeeds.
+
+You can also delete a group with the group resource type's `delete` action, which returns an error if the group doesn't exist.
+
+## Set up the connector
+
+You run Baton Demo yourself. Get it from the [connector registry](https://dist.conductorone.com/ConductorOne/baton-demo).
+
+### Step 1: Add the connector in C1
+
+<Steps>
+  <Step>
+  In C1, navigate to **Apps** > **Connectors** and click **Browse connectors**.
+  </Step>
+  <Step>
+  Search for **Baton** and click **Add**.
+  </Step>
+  <Step>
+  Choose whether to create a new app or add the connector to an existing one, give the connector a name, and click **Add**.
+  </Step>
+  <Step>
+  In the **Settings** area of the connector's page, click **Edit**, then click **Rotate** to generate a client ID and secret. Copy and save both.
+  </Step>
+</Steps>
+
+### Step 2: Run the connector
+
+Set the credentials and start the connector:
+
+```bash
+export BATON_CLIENT_ID="<C1 client ID>"
+export BATON_CLIENT_SECRET="<C1 client secret>"
+
+baton-demo --provisioning --db-file-name ./baton-demo.db
+```
+
+The connector keeps running and syncs with C1. If the database file doesn't exist, it's created and filled with demo data. Leave out `--provisioning` if you don't want C1 to change that data.
+
+## Change the demo data
+
+These settings apply when the database is created:
+
+| Flag | Creates | Default |
+| :--- | :--- | :--- |
+| `--users` | Human users | 10 |
+| `--users-csv` | Users from a CSV file, instead of `--users` | |
+| `--groups` | Groups, plus one named Everyone | 3 |
+| `--roles` | Roles | 3 |
+| `--scoped-roles` | Scoped roles | 3 |
+| `--projects` | Projects | 3 |
+| `--service-accounts` | Service accounts | 4 |
+| `--system-accounts` | System accounts | 1 |
+| `--secrets` | Secrets owned by service accounts | 6 |
+| `--unowned-secrets` | Secrets with no owner | 2 |
+| `--nhi-apps` | NHI apps | 3 |
+| `--assumable-roles` | Assumable roles | 2 |
+| `--agents` | Agents | 2 |
+
+To start again with different data, stop the connector, delete the database file, and run it with the new settings. Roles are assigned groups only when there are more than five groups.
+
+Run `baton-demo --help` to see every setting and its environment variable.
