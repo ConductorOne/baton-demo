@@ -2,6 +2,8 @@ package connector
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/actions"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
+	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/pagination"
 	sdkEntitlement "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	sdkGrant "github.com/conductorone/baton-sdk/pkg/types/grant"
@@ -29,6 +32,8 @@ var (
 type groupBuilder struct {
 	client *client.Client
 }
+
+var _ connectorbuilder.ResourceDeleterV2 = (*groupBuilder)(nil)
 
 func (o *groupBuilder) ResourceType(ctx context.Context) *v2.ResourceType {
 	return groupResourceType
@@ -255,6 +260,19 @@ func (o *groupBuilder) Revoke(ctx context.Context, grant *v2.Grant) (annotations
 	default:
 		return nil, status.Errorf(codes.InvalidArgument, "unknown entitlement")
 	}
+}
+
+// Delete deletes a group. Deleting a group that is already gone succeeds, so a retry is safe.
+func (o *groupBuilder) Delete(ctx context.Context, resourceId *v2.ResourceId, _ *v2.ResourceId) (annotations.Annotations, error) {
+	if resourceId.ResourceType != groupResourceType.Id {
+		return nil, status.Errorf(codes.InvalidArgument, "baton-demo: non-group resource passed to group delete")
+	}
+
+	err := o.client.DeleteGroup(ctx, resourceId.Resource)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	return nil, nil
 }
 
 func (o *groupBuilder) registerCreateGroupAction(ctx context.Context, registry actions.ActionRegistry) error {
