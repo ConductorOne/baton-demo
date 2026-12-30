@@ -96,6 +96,30 @@ func TestUsersEmitAccountTypes(t *testing.T) {
 	assert.Equal(t, dc.SystemAccounts, counts[v2.UserTrait_ACCOUNT_TYPE_SYSTEM])
 }
 
+func TestDeleteGroup(t *testing.T) {
+	ctx := context.Background()
+	b := newGroupBuilder(testClient(t, estateConfig(t)))
+
+	groups := listAll(t, b, 100)
+	require.NotEmpty(t, groups)
+	target := groups[0].GetId()
+
+	_, err := b.Delete(ctx, &v2.ResourceId{ResourceType: userResourceType.Id, Resource: target.GetResource()}, nil)
+	require.Error(t, err, "only groups can be deleted")
+	require.Len(t, listAll(t, b, 100), len(groups))
+
+	_, err = b.Delete(ctx, target, nil)
+	require.NoError(t, err)
+	remaining := listAll(t, b, 100)
+	require.Len(t, remaining, len(groups)-1)
+	for _, g := range remaining {
+		assert.NotEqual(t, target.GetResource(), g.GetId().GetResource())
+	}
+
+	_, err = b.Delete(ctx, target, nil)
+	require.NoError(t, err, "deleting a group that is already gone succeeds")
+}
+
 func TestSecretsEmitSecretTrait(t *testing.T) {
 	dc := estateConfig(t)
 	cl := testClient(t, dc)
