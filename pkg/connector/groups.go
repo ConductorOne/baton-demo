@@ -268,15 +268,11 @@ func (o *groupBuilder) Delete(ctx context.Context, resourceId *v2.ResourceId, _ 
 		return nil, status.Errorf(codes.InvalidArgument, "baton-demo: non-group resource passed to group delete")
 	}
 
-	_, err := o.client.GetGroup(ctx, resourceId.Resource)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
+	err := o.client.DeleteGroup(ctx, resourceId.Resource)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-
-	return nil, o.client.DeleteGroup(ctx, resourceId.Resource)
+	return nil, nil
 }
 
 func (o *groupBuilder) registerCreateGroupAction(ctx context.Context, registry actions.ActionRegistry) error {

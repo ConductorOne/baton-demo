@@ -2,6 +2,7 @@ package connector
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"testing"
 
@@ -118,6 +119,44 @@ func TestDeleteGroup(t *testing.T) {
 
 	_, err = b.Delete(ctx, target, nil)
 	require.NoError(t, err, "deleting a group that is already gone succeeds")
+}
+
+func TestDeleteGroupRemovesAssignments(t *testing.T) {
+	ctx := context.Background()
+	dc := estateConfig(t)
+	dc.Projects = 2
+	dc.Groups = 6 // Roles are assigned groups only when there are more than five.
+	cl := testClient(t, dc)
+
+	const deleted, kept = "group-0000001", "group-0000000"
+	assigned := func() map[string][]string {
+		out := map[string][]string{}
+		projects, err := cl.ListProjects(ctx)
+		require.NoError(t, err)
+		for _, p := range projects {
+			out["projects"] = append(out["projects"], p.GroupAssignments...)
+		}
+		roles, err := cl.ListRoles(ctx)
+		require.NoError(t, err)
+		for _, r := range roles {
+			out["roles"] = append(out["roles"], r.GroupAssignments...)
+		}
+		return out
+	}
+	before := assigned()
+	require.Contains(t, before["projects"], deleted)
+	require.Contains(t, before["roles"], deleted)
+
+	_, err := newGroupBuilder(cl).Delete(ctx, &v2.ResourceId{ResourceType: groupResourceType.Id, Resource: deleted}, nil)
+	require.NoError(t, err)
+
+	after := assigned()
+	for _, table := range []string{"projects", "roles"} {
+		assert.NotContains(t, after[table], deleted, table)
+		assert.Contains(t, after[table], kept, table)
+	}
+
+	require.ErrorIs(t, cl.DeleteGroup(ctx, deleted), sql.ErrNoRows)
 }
 
 func TestSecretsEmitSecretTrait(t *testing.T) {

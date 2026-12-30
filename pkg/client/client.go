@@ -966,33 +966,85 @@ func (c *Client) CreateGroup(ctx context.Context, groupID, groupName string, gro
 	return newGroup, nil
 }
 
+// DeleteGroup deletes a group and removes it from the projects and roles it was assigned to.
+// The error wraps sql.ErrNoRows when the group doesn't exist.
 func (c *Client) DeleteGroup(ctx context.Context, groupID string) error {
 	err := c.validateDB()
 	if err != nil {
 		return err
 	}
 
-	_, err = c.GetGroup(ctx, groupID)
+	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return errors.New("group not found")
+		return err
+	}
+
+	return tx.Wrap(func() error {
+		query, args, err := tx.Delete(groups.Name()).Prepared(true).Where(goqu.C("id").Eq(groupID)).ToSQL()
+		if err != nil {
+			return err
 		}
-		return err
+
+		result, err := tx.ExecContext(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+
+		deleted, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if deleted == 0 {
+			return fmt.Errorf("group %s not found: %w", groupID, sql.ErrNoRows)
+		}
+
+		for _, table := range []string{projects.Name(), roles.Name()} {
+			err := removeGroupAssignments(ctx, tx, table, groupID)
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// removeGroupAssignments removes a group from the group_assignments of every row in table.
+func removeGroupAssignments(ctx context.Context, tx *goqu.TxDatabase, table string, groupID string) error {
+	var assigned []struct {
+		ID               string `db:"id"`
+		GroupAssignments string `db:"group_assignments"`
 	}
-
-	q := c.db.Delete(groups.Name()).Prepared(true)
-	q = q.Where(goqu.C("id").Eq(groupID))
-
-	query, args, err := q.ToSQL()
+	err := tx.From(table).Prepared(true).
+		Select("id", "group_assignments").
+		Where(goqu.C("group_assignments").Neq("")).
+		ScanStructsContext(ctx, &assigned)
 	if err != nil {
 		return err
 	}
 
-	_, err = c.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
+	for _, row := range assigned {
+		groupIDs := strings.Split(row.GroupAssignments, ",")
+		if !slices.Contains(groupIDs, groupID) {
+			continue
+		}
 
+		remaining := slices.DeleteFunc(groupIDs, func(id string) bool { return id == groupID })
+		query, args, err := tx.Update(table).Prepared(true).
+			Set(goqu.Record{
+				"group_assignments": strings.Join(remaining, ","),
+				"updated_at":        time.Now(),
+			}).
+			Where(goqu.C("id").Eq(row.ID)).
+			ToSQL()
+		if err != nil {
+			return err
+		}
+
+		_, err = tx.ExecContext(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
